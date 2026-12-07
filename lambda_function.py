@@ -14,7 +14,9 @@ line per invocation (query, pages fetched, latency, status).
 from __future__ import annotations
 
 import base64
+import contextvars
 import datetime as dt
+import html
 import json
 import logging
 import os
@@ -85,11 +87,22 @@ class SearchParams(BaseModel):
         return v
 
 
+# True while handling a request from a browser (Accept: text/html).
+_browser = contextvars.ContextVar("browser", default=False)
+
+
+def _wants_html(event: dict[str, Any]) -> bool:
+    headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
+    return "text/html" in headers.get("accept", "")
+
+
 def _response(status: int, payload: dict[str, Any]) -> dict[str, Any]:
+    # Pretty-print for people reading in a browser; compact for programs.
+    indent = 2 if _browser.get() else None
     return {
         "statusCode": status,
-        "headers": {"Content-Type": "application/json"},
-        "body": json.dumps(payload, ensure_ascii=False),
+        "headers": {"Content-Type": "application/json; charset=utf-8"},
+        "body": json.dumps(payload, ensure_ascii=False, indent=indent),
     }
 
 
@@ -122,32 +135,75 @@ def _readable(e: ValidationError) -> str:
     return "; ".join(f"{'.'.join(map(str, err['loc'])) or 'body'}: {err['msg']}" for err in e.errors())
 
 
-def _usage(event: dict[str, Any]) -> dict[str, Any]:
-    """What a bare GET of the Function URL returns: how to use it, with live examples."""
+def _usage_payload(event: dict[str, Any]) -> dict[str, Any]:
     base = f"https://{event.get('requestContext', {}).get('domainName', '<function-url>')}/"
-    return _response(
-        200,
-        {
-            "service": "ejagriti-causelist",
-            "description": "Normalised daily cause lists of India's consumer commissions (NCDRC, state and "
-            "district), from the public e-Jagriti portal.",
-            "docs": REPO_URL,
-            "parameters": {
-                "commission": "required: numeric id (11270482) or national/state name (NCDRC, MAHARASHTRA)",
-                "date": "YYYY-MM-DD, default tomorrow (India time)",
-                "court_id": "one court room only",
-                "max_pages": "court rooms per call, 1-10, default 5",
-                "cursor": "next_cursor from the previous response",
-                "single_request": "true = every court room in one portal request",
-            },
-            "examples": [
-                f"{base}?commission=NCDRC&court_id=1",
-                f"{base}?commission=NCDRC&single_request=true",
-                f"{base}?commission=11270482&max_pages=3",
-            ],
-            "source": SOURCE,
+    return {
+        "service": "ejagriti-causelist",
+        "description": "Normalised daily cause lists of India's consumer commissions (NCDRC, state and "
+        "district), from the public e-Jagriti portal.",
+        "docs": REPO_URL,
+        "parameters": {
+            "commission": "required: numeric id (11270482) or national/state name (NCDRC, MAHARASHTRA)",
+            "date": "YYYY-MM-DD, default tomorrow (India time)",
+            "court_id": "one court room only",
+            "max_pages": "court rooms per call, 1-10, default 5",
+            "cursor": "next_cursor from the previous response",
+            "single_request": "true = every court room in one portal request",
         },
+        "examples": [
+            f"{base}?commission=NCDRC&court_id=1&date=2026-12-07",
+            f"{base}?commission=NCDRC&single_request=true",
+            f"{base}?commission=11270482&max_pages=3",
+        ],
+        "source": SOURCE,
+    }
+
+
+_PAGE = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ejagriti-causelist API</title>
+<style>
+ :root {{ color-scheme: light dark; font-family: system-ui, -apple-system, sans-serif; }}
+ body {{ max-width: 46rem; margin: 3rem auto; padding: 0 1.25rem; line-height: 1.55; }}
+ h1 {{ font-size: 1.6rem; margin-bottom: .25rem; }}
+ .lede {{ opacity: .8; margin-top: 0; }}
+ table {{ border-collapse: collapse; width: 100%; }}
+ td {{ padding: .4rem .6rem; border-bottom: 1px solid #8884; vertical-align: top; }}
+ code {{ font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; }}
+ li {{ margin: .35rem 0; word-break: break-all; }}
+ footer {{ margin-top: 2.5rem; font-size: .85rem; opacity: .7; }}
+</style></head><body>
+<h1>ejagriti-causelist</h1>
+<p class="lede">{description}</p>
+<h2>Try it</h2>
+<ul>{examples}</ul>
+<h2>Parameters</h2>
+<p>Send them as a query string (GET) or a JSON body (POST).</p>
+<table>{params}</table>
+<p>Responses are JSON. Programs that don't ask for HTML get this page as JSON too.</p>
+<p>Code, tests and how the API was reverse-engineered: <a href="{docs}">{docs}</a></p>
+<footer>Data: {source}. Not affiliated with the portal or the Government of India.</footer>
+</body></html>
+"""
+
+
+def _usage(event: dict[str, Any]) -> dict[str, Any]:
+    """What a bare GET of the Function URL returns: an HTML page for browsers, JSON otherwise."""
+    info = _usage_payload(event)
+    if not _wants_html(event):
+        return _response(200, info)
+    e = html.escape
+    page = _PAGE.format(
+        description=e(info["description"]),
+        examples="".join(
+            f'<li><a href="{e(u)}"><code>{e(u.split("/?", 1)[1])}</code></a></li>' for u in info["examples"]
+        ),
+        params="".join(f"<tr><td><code>{e(k)}</code></td><td>{e(v)}</td></tr>" for k, v in info["parameters"].items()),
+        docs=e(info["docs"]),
+        source=e(info["source"]),
     )
+    return {"statusCode": 200, "headers": {"Content-Type": "text/html; charset=utf-8"}, "body": page}
 
 
 def _search(event: dict[str, Any], context: Any, client: Client, record: dict[str, Any]) -> dict[str, Any]:
@@ -212,12 +268,15 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
     record: dict[str, Any] = {"event": "search", "request_id": getattr(context, "aws_request_id", None)}
     client = _get_client()
     requests_before = client.requests_made
+    token = _browser.set(_wants_html(event))
     try:
         resp = _search(event, context, client, record)
     except Exception as e:  # last resort: never leak a stack trace to the caller
         log.exception("unhandled error")
         record["exception"] = repr(e)
         resp = _error(500, "internal_error", "unexpected error; see logs")
+    finally:
+        _browser.reset(token)
     record["status"] = resp["statusCode"]
     if resp["statusCode"] >= 400:
         record["error"] = json.loads(resp["body"])["error"]["code"]

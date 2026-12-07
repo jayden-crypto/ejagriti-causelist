@@ -188,3 +188,30 @@ def test_validation_errors_are_readable():
     msg = body["error"]["message"]
     assert status == 400
     assert "commission: Field required" in msg and "date:" in msg and '\\"' not in msg
+
+
+def test_browser_gets_html_usage_page_with_links():
+    event = url_event("GET")
+    event["requestContext"]["domainName"] = "abc.lambda-url.ap-south-1.on.aws"
+    event["headers"] = {"accept": "text/html,application/xhtml+xml"}
+    resp = lambda_function.handler(event, Ctx())
+    assert resp["statusCode"] == 200
+    assert resp["headers"]["Content-Type"].startswith("text/html")
+    assert '<a href="https://abc.lambda-url.ap-south-1.on.aws/?commission=NCDRC&amp;court_id=1' in resp["body"]
+    assert "<script" not in resp["body"]
+
+
+def test_browser_gets_pretty_json_results(portal, mumbai_court1):
+    cause_list_route(portal).respond(json=mumbai_court1)
+    event = url_event("GET", query={"commission": "11270482", "date": "2026-12-07", "court_id": "1"})
+    event["headers"] = {"Accept": "text/html"}
+    resp = lambda_function.handler(event, Ctx())
+    assert resp["statusCode"] == 200 and resp["body"].startswith('{\n  "commission"')
+
+
+def test_programs_get_compact_json(portal, mumbai_court1):
+    cause_list_route(portal).respond(json=mumbai_court1)
+    resp = lambda_function.handler(
+        url_event(body={"commission": "11270482", "date": "2026-12-07", "court_id": 1}), Ctx()
+    )
+    assert "\n" not in resp["body"]
