@@ -196,7 +196,12 @@ class ListedCase(BaseModel):
     @classmethod
     def from_raw(cls, r: RawCase) -> ListedCase:
         def names(items, attr):
-            return [n for n in (clean_text(getattr(i, attr)) for i in items or []) if n]
+            # cleaned, blanks dropped, and de-duplicated (the portal repeats parties)
+            seen: dict[str, str] = {}
+            for n in (clean_text(getattr(i, attr)) for i in items or []):
+                if n and n.upper() not in seen:
+                    seen[n.upper()] = n
+            return list(seen.values())
 
         return cls(
             serial=int(r.printableSlno) if str(r.printableSlno or "").isdigit() else r.slno,

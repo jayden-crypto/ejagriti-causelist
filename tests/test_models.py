@@ -88,3 +88,25 @@ def test_commission_level(cid, level):
 def test_commission_name_whitespace_collapsed():
     c = Commission(id=11380000, name="DADRA AND  NAGAR HAVELI ", level="state")
     assert c.name == "DADRA AND NAGAR HAVELI"
+
+
+def test_repeated_parties_are_deduplicated_in_order():
+    raw = RawCase.model_validate(
+        {
+            "slno": 1,
+            "filingReferenceNumber": 1,
+            "causelistTypeName": "X",
+            "comissionId": 11000000,
+            "caseNumber": "NC/CC/1/2026",
+            "dateOfHearing": "2026-12-06",
+            "complainantList": [
+                {"complainant_name": "ACME  LTD"},
+                {"complainant_name": " acme ltd"},
+                {"complainant_name": "BETA"},
+            ],
+            "respondantList": [],
+        }
+    )
+    from ejagriti.models import ListedCase
+
+    assert ListedCase.from_raw(raw).complainants == ["ACME LTD", "BETA"]
