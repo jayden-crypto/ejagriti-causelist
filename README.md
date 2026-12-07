@@ -76,6 +76,7 @@ comes from [`scripts/ablation.py`](scripts/ablation.py).
 
 ```mermaid
 flowchart LR
+    E["EventBridge rule<br/>daily 18:00 IST"] -->|"tomorrow's list"| H
     U["Client<br/>(curl / alert job / app)"] -->|"GET or POST JSON"| URL["Lambda Function URL<br/>(public, no API Gateway)"]
     URL --> H["lambda_function.handler<br/>validate input · map errors · JSON log"]
     H --> C["ejagriti.Client<br/>bootstrap directory · page by court room<br/>≤1 req/s · retry 429/5xx with jittered backoff"]
@@ -85,7 +86,7 @@ flowchart LR
 
 ## Live API
 
-**Live URL:** <https://ys3lvjvopb7zo5sew62ows7q5m0srhcc.lambda-url.ap-south-1.on.aws/> (AWS Lambda, ap-south-1)
+**Live URL:** <https://lnhx3dvut6g5w7q2yabf4iw7rq0tnxrw.lambda-url.ap-south-1.on.aws/> (AWS Lambda, ap-south-1)
 
 Verified on 7 Dec 2026: the national commission's full list for that day came
 back across two paged calls (199 + 135 = 334 cases, matching the browser
@@ -94,7 +95,7 @@ capture). Each call took 2.6–4.5 s and used 71 MB of the 256 MB allowed, with 
 `./scripts/deploy.sh` recreates it, with a new address.
 
 ```bash
-URL="https://ys3lvjvopb7zo5sew62ows7q5m0srhcc.lambda-url.ap-south-1.on.aws/"
+URL="https://lnhx3dvut6g5w7q2yabf4iw7rq0tnxrw.lambda-url.ap-south-1.on.aws/"
 
 # one court room of the national commission, tomorrow (India time) by default
 curl -s "$URL?commission=NCDRC&court_id=1" | jq '.total_cases, .pages[0].cases[0].case_number'
@@ -115,6 +116,7 @@ curl -s -X POST "$URL" -H 'content-type: application/json' \
 | `court_id` | int | one court room only |
 | `max_pages` | 1–10, default 5 | court rooms per call |
 | `cursor` | int | the `next_cursor` from the previous response |
+| `single_request` | bool | fetch every court room in one portal request (~1 MB for NCDRC) instead of paging |
 
 Errors are `{"error": {"code", "message", "retryable"}}`:
 
@@ -150,7 +152,7 @@ with Client() as c:
 ## Tests
 
 ```bash
-uv run pytest                                  # 71 tests, HTTP fully mocked with respx
+uv run pytest                                  # 73 tests, HTTP fully mocked with respx
 uv run ruff check . && uv run ruff format --check .
 EJAGRITI_LIVE=1 uv run pytest tests/test_live.py  # one real request to the portal
 ```
@@ -176,8 +178,17 @@ script says so and carries on.
 brew install awscli && aws configure          # region ap-south-1 recommended
 ./scripts/package.sh                          # dist/lambda.zip (Linux arm64 wheels)
 ./scripts/deploy.sh                           # prints the Function URL
-./scripts/teardown.sh                         # deletes function, URL, role, logs
+./scripts/teardown.sh                         # deletes schedule, function, URL, role, logs
 ```
+
+**Daily schedule.** `deploy.sh` also creates an EventBridge rule
+(`cron(30 12 * * ? *)`, 18:00 IST) that invokes the function with
+`{"commission": "NCDRC", "single_request": true}`. With no date given, the
+handler fetches *tomorrow's* list in one portal request and logs the summary.
+That's the trigger a hearing-alert pipeline would hang off. Test invocation on
+7 Dec 2026: 337 cases across 5 court rooms for 8 Dec, 2.7 s, 79 MB. Use
+`SCHEDULE=0` to skip it and `SCHEDULE_COMMISSION=11270482` to point it at a
+different commission.
 
 Each invocation writes one JSON log line to CloudWatch:
 
