@@ -43,12 +43,12 @@
    "casePrefixText": "SC/CB4/27/"
   },
   {
-   "commissionId": 77270000,
-   "commissionNameEn": "CIRCUIT BENCH NASHIK",
-   "commissionTypeId": 2,
-   "circuitAdditionBenchStatus": 1,
-   "districtId": 0,
-   "casePrefixText": "SC/CB6/27/"
+   "commissionId": 11270482,
+   "commissionNameEn": "Central Mumbai",
+   "commissionTypeId": 3,
+   "circuitAdditionBenchStatus": 0,
+   "districtId": 482,
+   "casePrefixText": "DC/482/"
   }
  ],
  "error": "false"

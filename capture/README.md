@@ -10,7 +10,7 @@ browser and replayed once from Python to save the responses.
 | 02 | Maharashtra → Central Mumbai district commission, court 1, 07 Dec 2026 | `{"commissionId":11270482,"courtId":1,"clDate":"2026-12-07"}` | 200 | 1 court room, 44 cases (trimmed to 4) |
 | 03 | Same commission and court, Sunday 06 Dec 2026 | `{"commissionId":11270482,"courtId":1,"clDate":"2026-12-06"}` | **400** | `"CL Data not found with the given input."` — this is how the portal says "empty" |
 | 04 | (discovery) court rooms of NCDRC | `{"courtId":"","commissionId":11000000}` to `getByCourtIdAndCommissionId` | 200 | 7 rooms |
-| 05 | (discovery) commissions in Maharashtra | `{"stateId":27}` to `getCommissionDetailsByStateId` | 200 | 48 commissions (trimmed to 6) |
+| 05 | (discovery) commissions in Maharashtra | `{"stateId":27}` to `getCommissionDetailsByStateId` | 200 | 48 commissions (trimmed to 6, including Central Mumbai) |
 
 `site.png` is the search form just before search 02 was submitted.
 
