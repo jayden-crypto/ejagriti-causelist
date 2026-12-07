@@ -11,6 +11,7 @@
 #   - Log group /aws/lambda/ejagriti-causelist (7-day retention)
 #   - Function  ejagriti-causelist  python3.12 arm64, 256 MB, 15 s timeout
 #   - Function URL (auth NONE) + the public invoke permissions it needs
+#   - EventBridge rule ejagriti-causelist-daily (18:00 IST) unless SCHEDULE=0
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -113,6 +114,26 @@ add_permission --statement-id public-url-invoke --action lambda:InvokeFunction \
 echo "resource policy statements:"
 aws lambda get-policy --function-name "$FUNCTION_NAME" --query Policy --output text \
   | python3 -c 'import json,sys; [print("  -", s["Sid"], s["Action"]) for s in json.load(sys.stdin)["Statement"]]'
+
+# --- daily schedule (stretch): tomorrow's cause list, every evening ------------
+# EventBridge rule at 12:30 UTC = 18:00 IST, when the next day's lists are final.
+# The rule passes a constant input; with no date, the handler fetches tomorrow
+# (India time) in one portal request and writes the JSON summary to CloudWatch.
+# Disable with SCHEDULE=0.
+if [[ "${SCHEDULE:-1}" == "1" ]]; then
+  RULE_NAME="${FUNCTION_NAME}-daily"
+  SCHEDULE_COMMISSION="${SCHEDULE_COMMISSION:-NCDRC}"
+  RULE_ARN="$(aws events put-rule --name "$RULE_NAME" --schedule-expression 'cron(30 12 * * ? *)' \
+    --description "Fetch tomorrow's ${SCHEDULE_COMMISSION} cause list daily at 18:00 IST" \
+    --query RuleArn --output text)"
+  add_permission --statement-id eventbridge-daily --action lambda:InvokeFunction \
+    --principal events.amazonaws.com --source-arn "$RULE_ARN"
+  FUNCTION_ARN="$(aws lambda get-function --function-name "$FUNCTION_NAME" --query Configuration.FunctionArn --output text)"
+  INPUT="$(printf '{"commission":"%s","single_request":true}' "$SCHEDULE_COMMISSION")"
+  aws events put-targets --rule "$RULE_NAME" \
+    --targets "$(python3 -c 'import json,sys; print(json.dumps([{"Id":"causelist","Arn":sys.argv[1],"Input":sys.argv[2]}]))' "$FUNCTION_ARN" "$INPUT")" >/dev/null
+  echo "schedule: ${RULE_NAME} -> ${SCHEDULE_COMMISSION}, daily 18:00 IST"
+fi
 
 URL="$(aws lambda get-function-url-config --function-name "$FUNCTION_NAME" --query FunctionUrl --output text)"
 echo
