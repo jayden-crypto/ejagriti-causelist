@@ -9,7 +9,7 @@ export AWS_REGION="${AWS_REGION:-${AWS_DEFAULT_REGION:-ap-south-1}}" AWS_PAGER="
 step() { echo "- $1"; }
 
 step "Function URL";      aws lambda delete-function-url-config --function-name "$FUNCTION_NAME" 2>/dev/null
-step "function";          aws lambda delete-function --function-name "$FUNCTION_NAME" 2>/dev/null
+step "function";          aws lambda delete-function --function-name "$FUNCTION_NAME" >/dev/null 2>&1
 step "log group";         aws logs delete-log-group --log-group-name "/aws/lambda/${FUNCTION_NAME}" 2>/dev/null
 step "role policy";       aws iam delete-role-policy --role-name "$ROLE_NAME" --policy-name cloudwatch-logs 2>/dev/null
 step "role";              aws iam delete-role --role-name "$ROLE_NAME" 2>/dev/null
