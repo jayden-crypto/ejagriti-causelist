@@ -1,7 +1,7 @@
 [project]
 name = "ejagriti"
 version = "0.1.0"
-description = "Add your description here"
+description = "Typed client for e-Jagriti public cause lists (Indian consumer commissions), with an AWS Lambda handler"
 readme = "README.md"
 authors = [
     { name = "jayden-crypto", email = "135226758+jayden-crypto@users.noreply.github.com" }
@@ -22,3 +22,14 @@ dev = [
     "respx>=0.23.1",
     "ruff>=0.17.6",
 ]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["live: hits the real portal; run only with EJAGRITI_LIVE=1"]

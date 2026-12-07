@@ -64,26 +64,24 @@ if __name__ == "__main__":
     run("browser-like Accept/Origin/Referer + our UA", headers=BROWSER_HEADERS)
     run("only Content-Type + our UA", headers=CT)
     run("only Content-Type, NO User-Agent", headers={"Content-Type": "application/json"})
-    run("only Content-Type, UA python-httpx/x.y", headers={
-        "Content-Type": "application/json", "User-Agent": f"python-httpx/{httpx.__version__}"})
-    run("only Content-Type, UA curl/8.7.1", headers={
-        "Content-Type": "application/json", "User-Agent": "curl/8.7.1"})
+    run(
+        "only Content-Type, UA python-httpx/x.y",
+        headers={"Content-Type": "application/json", "User-Agent": f"python-httpx/{httpx.__version__}"},
+    )
+    run("only Content-Type, UA curl/8.7.1", headers={"Content-Type": "application/json", "User-Agent": "curl/8.7.1"})
     run("no headers at all", headers={})
     run("Content-Type: text/plain", headers={"Content-Type": "text/plain", **UA})
-    run("form-encoded body", headers={"Content-Type": "application/x-www-form-urlencoded", **UA},
-        raw=b"commissionId=11270482&courtId=1&clDate=2026-12-07")
-    run("body: drop courtId (=> all court rooms)", headers=CT,
-        body=without(BODY, "courtId"))
+    run(
+        "form-encoded body",
+        headers={"Content-Type": "application/x-www-form-urlencoded", **UA},
+        raw=b"commissionId=11270482&courtId=1&clDate=2026-12-07",
+    )
+    run("body: drop courtId (=> all court rooms)", headers=CT, body=without(BODY, "courtId"))
     run("body: drop clDate", headers=CT, body=without(BODY, "clDate"))
-    run("body: drop commissionId", headers=CT,
-        body=without(BODY, "commissionId"))
-    run("body: clDate as dd-mm-yyyy", headers=CT,
-        body={**BODY, "clDate": "07-12-2026"})
-    run("body: commissionId as string", headers=CT,
-        body={**BODY, "commissionId": "11270482"})
-    run("body: unknown commissionId 99999999", headers=CT,
-        body={**BODY, "commissionId": 99999999})
-    run("body: Sunday 2026-12-06 (no sitting)", headers=CT,
-        body={**BODY, "clDate": "2026-12-06"})
+    run("body: drop commissionId", headers=CT, body=without(BODY, "commissionId"))
+    run("body: clDate as dd-mm-yyyy", headers=CT, body={**BODY, "clDate": "07-12-2026"})
+    run("body: commissionId as string", headers=CT, body={**BODY, "commissionId": "11270482"})
+    run("body: unknown commissionId 99999999", headers=CT, body={**BODY, "commissionId": 99999999})
+    run("body: Sunday 2026-12-06 (no sitting)", headers=CT, body={**BODY, "clDate": "2026-12-06"})
     run("GET instead of POST", method="GET", headers=UA, body=None)
     run("empty JSON body {}", headers=CT, body={})
