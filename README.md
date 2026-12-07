@@ -94,6 +94,8 @@ capture). Each call took 2.6–4.5 s and used 71 MB of the 256 MB allowed, with 
 0.4 s cold start. The URL may be torn down later to stay within the free tier;
 `./scripts/deploy.sh` recreates it, with a new address.
 
+Opening the bare URL in a browser returns a short usage page with clickable examples.
+
 ```bash
 URL="https://lnhx3dvut6g5w7q2yabf4iw7rq0tnxrw.lambda-url.ap-south-1.on.aws/"
 
