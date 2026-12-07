@@ -85,12 +85,16 @@ flowchart LR
 
 ## Live API
 
-> **Live URL:** _pending deploy_. The deploy script is ready and has been
-> tested locally in the official Lambda python3.12 image. The live Function URL
-> will be added here once the function is deployed to AWS.
+**Live URL:** <https://ys3lvjvopb7zo5sew62ows7q5m0srhcc.lambda-url.ap-south-1.on.aws/> (AWS Lambda, ap-south-1)
+
+Verified on 7 Dec 2026: the national commission's full list for that day came
+back across two paged calls (199 + 135 = 334 cases, matching the browser
+capture). Each call took 2.6–4.5 s and used 71 MB of the 256 MB allowed, with a
+0.4 s cold start. The URL may be torn down later to stay within the free tier;
+`./scripts/deploy.sh` recreates it, with a new address.
 
 ```bash
-URL="https://<id>.lambda-url.ap-south-1.on.aws/"
+URL="https://ys3lvjvopb7zo5sew62ows7q5m0srhcc.lambda-url.ap-south-1.on.aws/"
 
 # one court room of the national commission, tomorrow (India time) by default
 curl -s "$URL?commission=NCDRC&court_id=1" | jq '.total_cases, .pages[0].cases[0].case_number'
