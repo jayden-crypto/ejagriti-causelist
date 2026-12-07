@@ -3,7 +3,7 @@
  "url": "https://e-jagriti.gov.in/services/courtmaster/courtRoom/v1/getAllEjclData",
  "headers": {
   "Content-Type": "application/json",
-  "User-Agent": "ejagriti-causelist-client/0.1"
+  "User-Agent": "curl/8.7.1 (curl default; replayed from the command line)"
  },
  "body": {
   "commissionId": 11000000,

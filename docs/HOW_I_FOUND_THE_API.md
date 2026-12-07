@@ -172,8 +172,9 @@ therefore **directory discovery**, which every request needs anyway:
 | Court rooms of a commission | `POST /services/courtmaster/courtRoom/v1/getByCourtIdAndCommissionId` | `{"courtId": "", "commissionId": 11000000}` |
 
 The same bundle grep also turned up `getEjclDataByCommissionIdAndDate` and
-`getEjclDataById`. They are used by the logged-in judges' screens, and I don't
-use them.
+`getEjclDataById`. Judging by the names of the functions that call them in the
+bundle (`getJudgeGenerateCauselistView`, …), they back the judge-side
+cause-list screens. I haven't tested them and don't use them.
 
 ## 7. "Pagination"
 
