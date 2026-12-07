@@ -68,6 +68,7 @@ class SearchParams(BaseModel):
     court_id: int | None = Field(None, ge=0, le=999)
     cursor: int | None = Field(None, ge=0, le=999)
     max_pages: int = Field(DEFAULT_MAX_PAGES, ge=1, le=MAX_PAGES_CAP)
+    single_request: bool = Field(False, description="all court rooms in one portal request")
 
     @field_validator("commission", mode="before")
     @classmethod
@@ -127,6 +128,7 @@ def _search(event: dict[str, Any], context: Any, client: Client, record: dict[st
         "court_id": params.court_id,
         "cursor": params.cursor,
         "max_pages": params.max_pages,
+        "single_request": params.single_request,
     }
     remaining_ms = context.get_remaining_time_in_millis() if context else 15_000
     deadline = time.monotonic() + remaining_ms / 1000 - 1.0
@@ -138,6 +140,7 @@ def _search(event: dict[str, Any], context: Any, client: Client, record: dict[st
             court_id=params.court_id,
             cursor=params.cursor,
             max_pages=params.max_pages,
+            single_request=params.single_request,
             deadline=deadline,
         )
     except UnknownCommission as e:

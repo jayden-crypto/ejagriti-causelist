@@ -151,3 +151,16 @@ def test_numeric_commission_is_accepted(portal, mumbai_court1):
 def test_boolean_commission_is_rejected():
     status, _ = call(url_event(body={"commission": True}))
     assert status == 400
+
+
+def test_scheduled_event_defaults_to_tomorrow_single_request(portal, ncdrc_all, monkeypatch, capsys):
+    """EventBridge passes the rule's constant input as the event."""
+    from datetime import date
+
+    monkeypatch.setattr(lambda_function, "tomorrow_ist", lambda: date(2026, 12, 7))
+    route = cause_list_route(portal).respond(json=ncdrc_all)
+    resp = lambda_function.handler({"commission": "NCDRC", "single_request": True}, Ctx())
+    assert resp["statusCode"] == 200
+    assert json.loads(route.calls.last.request.content)["clDate"] == "2026-12-07"
+    log = logline(capsys)
+    assert log["query"]["single_request"] is True and log["total_cases"] == 6

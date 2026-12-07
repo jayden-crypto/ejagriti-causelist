@@ -329,10 +329,14 @@ class Client:
         max_pages: int | None = None,
         cursor: int | None = None,
         deadline: float | None = None,
+        single_request: bool = False,
     ) -> SearchResult:
         """Cause list for one commission and date.
 
         * ``court_id`` set: one request for that room.
+        * ``single_request``: one request for every room at once (the portal
+          allows omitting courtId). One large response (~1 MB for NCDRC) instead
+          of many small ones; used by the daily scheduled job.
         * otherwise: list the rooms, then fetch one room per page, in order,
           starting at ``cursor`` (a court_id). Stops after ``max_pages`` or
           when ``deadline`` (a ``clock()`` value) is near, and returns
@@ -340,7 +344,20 @@ class Client:
         """
         self._deadline = deadline
         try:
-            return self._search(commission, hearing_date or tomorrow_ist(), court_id, max_pages, cursor, deadline)
+            day = hearing_date or tomorrow_ist()
+            if single_request and court_id is None and cursor is None:
+                comm = self.resolve_commission(commission)
+                pages = self.fetch_cause_list(comm.id, day)
+                return SearchResult(
+                    commission=comm,
+                    hearing_date=day,
+                    court_ids_requested=[p.court_id for p in pages],
+                    pages_fetched=1,
+                    truncated=False,
+                    total_cases=sum(len(p.cases) for p in pages),
+                    pages=pages,
+                )
+            return self._search(commission, day, court_id, max_pages, cursor, deadline)
         finally:
             self._deadline = None
 

@@ -278,3 +278,12 @@ def test_retries_happen_when_there_is_time(portal, client, fake_time, mumbai_cou
     route = cause_list_route(portal).mock(side_effect=[httpx.Response(503), httpx.Response(200, json=mumbai_court1)])
     assert client.search(11270482, DAY, court_id=1, deadline=fake_time.now + 120).total_cases == 4
     assert route.call_count == 2
+
+
+def test_single_request_fetches_all_rooms_at_once(portal, client, ncdrc_all):
+    route = cause_list_route(portal).respond(json=ncdrc_all)
+    result = client.search("NCDRC", DAY, single_request=True)
+    assert route.call_count == 1
+    assert json.loads(route.calls.last.request.content) == {"commissionId": 11000000, "clDate": "2026-12-07"}
+    assert portal["rooms"].call_count == 0
+    assert result.court_ids_requested == [3, 1] and result.total_cases == 6 and not result.truncated
