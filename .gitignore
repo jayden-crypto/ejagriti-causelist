@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+*.zip
+.env
+.env.*
+.DS_Store
+# raw, unscrubbed captures never leave the scratch area
+capture/raw/
