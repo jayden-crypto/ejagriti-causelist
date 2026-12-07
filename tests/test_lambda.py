@@ -164,3 +164,27 @@ def test_scheduled_event_defaults_to_tomorrow_single_request(portal, ncdrc_all, 
     assert json.loads(route.calls.last.request.content)["clDate"] == "2026-12-07"
     log = logline(capsys)
     assert log["query"]["single_request"] is True and log["total_cases"] == 6
+
+
+def test_bare_get_returns_usage_with_examples(capsys):
+    event = url_event("GET")
+    event["requestContext"]["domainName"] = "abc.lambda-url.ap-south-1.on.aws"
+    status, body = call(event)
+    assert status == 200
+    assert "commission" in body["parameters"]
+    assert body["examples"][0].startswith("https://abc.lambda-url.ap-south-1.on.aws/?commission=")
+    assert logline(capsys)["event"] == "usage"
+
+
+def test_other_paths_are_404():
+    event = url_event("GET")
+    event["rawPath"] = "/favicon.ico"
+    status, body = call(event)
+    assert status == 404 and body["error"]["code"] == "not_found"
+
+
+def test_validation_errors_are_readable():
+    status, body = call(url_event(body={"date": "tomorrow"}))
+    msg = body["error"]["message"]
+    assert status == 400
+    assert "commission: Field required" in msg and "date:" in msg and '\\"' not in msg

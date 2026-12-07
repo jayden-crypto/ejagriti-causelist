@@ -34,6 +34,7 @@ from ejagriti import (
     UnknownCommission,
     tomorrow_ist,
 )
+from ejagriti.models import SOURCE
 
 log = logging.getLogger("ejagriti.lambda")
 log.setLevel(logging.INFO)
@@ -113,11 +114,55 @@ def _params_from_event(event: dict[str, Any]) -> dict[str, Any]:
     return body
 
 
+REPO_URL = "https://github.com/jayden-crypto/ejagriti-causelist"
+
+
+def _readable(e: ValidationError) -> str:
+    """'commission: Field required; date: Input should be a valid date ...'"""
+    return "; ".join(f"{'.'.join(map(str, err['loc'])) or 'body'}: {err['msg']}" for err in e.errors())
+
+
+def _usage(event: dict[str, Any]) -> dict[str, Any]:
+    """What a bare GET of the Function URL returns: how to use it, with live examples."""
+    base = f"https://{event.get('requestContext', {}).get('domainName', '<function-url>')}/"
+    return _response(
+        200,
+        {
+            "service": "ejagriti-causelist",
+            "description": "Normalised daily cause lists of India's consumer commissions (NCDRC, state and "
+            "district), from the public e-Jagriti portal.",
+            "docs": REPO_URL,
+            "parameters": {
+                "commission": "required: numeric id (11270482) or national/state name (NCDRC, MAHARASHTRA)",
+                "date": "YYYY-MM-DD, default tomorrow (India time)",
+                "court_id": "one court room only",
+                "max_pages": "court rooms per call, 1-10, default 5",
+                "cursor": "next_cursor from the previous response",
+                "single_request": "true = every court room in one portal request",
+            },
+            "examples": [
+                f"{base}?commission=NCDRC&court_id=1",
+                f"{base}?commission=NCDRC&single_request=true",
+                f"{base}?commission=11270482&max_pages=3",
+            ],
+            "source": SOURCE,
+        },
+    )
+
+
 def _search(event: dict[str, Any], context: Any, client: Client, record: dict[str, Any]) -> dict[str, Any]:
+    if "requestContext" in event:
+        http = event["requestContext"].get("http", {})
+        path = event.get("rawPath") or http.get("path") or "/"
+        if path != "/":
+            return _error(404, "not_found", f"no such path {path!r}; use / with query parameters")
+        if http.get("method", "GET") == "GET" and not event.get("queryStringParameters"):
+            record["event"] = "usage"
+            return _usage(event)
     try:
         params = SearchParams.model_validate(_params_from_event(event))
     except ValidationError as e:
-        return _error(400, "bad_request", json.dumps(e.errors(include_url=False, include_context=False), default=str))
+        return _error(400, "bad_request", _readable(e) + f" (see {REPO_URL})")
     except ValueError as e:
         return _error(400, "bad_request", str(e))
 
