@@ -1,0 +1,70 @@
+{
+ "message": "Mapping fetched successfully.",
+ "status": 200,
+ "data": [
+  {
+   "activeStatus": true,
+   "commissionId": 11000000,
+   "courtCommissionId": 1,
+   "courtId": 1,
+   "createdAt": null,
+   "remarks": "",
+   "updatedAt": null
+  },
+  {
+   "activeStatus": true,
+   "commissionId": 11000000,
+   "courtCommissionId": 2,
+   "courtId": 2,
+   "createdAt": null,
+   "remarks": "",
+   "updatedAt": null
+  },
+  {
+   "activeStatus": true,
+   "commissionId": 11000000,
+   "courtCommissionId": 3,
+   "courtId": 3,
+   "createdAt": null,
+   "remarks": "",
+   "updatedAt": null
+  },
+  {
+   "activeStatus": true,
+   "commissionId": 11000000,
+   "courtCommissionId": 4,
+   "courtId": 4,
+   "createdAt": null,
+   "remarks": "",
+   "updatedAt": null
+  },
+  {
+   "activeStatus": true,
+   "commissionId": 11000000,
+   "courtCommissionId": 5,
+   "courtId": 5,
+   "createdAt": null,
+   "remarks": "",
+   "updatedAt": null
+  },
+  {
+   "activeStatus": true,
+   "commissionId": 11000000,
+   "courtCommissionId": 6,
+   "courtId": 6,
+   "createdAt": null,
+   "remarks": "",
+   "updatedAt": null
+  },
+  {
+   "activeStatus": true,
+   "commissionId": 11000000,
+   "courtCommissionId": 9,
+   "courtId": 9,
+   "createdAt": null,
+   "remarks": "",
+   "updatedAt": null
+  }
+ ],
+ "error": "false"
+}

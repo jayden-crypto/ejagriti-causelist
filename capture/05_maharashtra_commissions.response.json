@@ -1,0 +1,55 @@
+{
+ "message": "Commission Details fetched successfully",
+ "status": 200,
+ "data": [
+  {
+   "commissionId": 11270000,
+   "commissionNameEn": "MAHARASHTRA",
+   "commissionTypeId": 2,
+   "circuitAdditionBenchStatus": 0,
+   "districtId": 0,
+   "casePrefixText": "SC/27/"
+  },
+  {
+   "commissionId": 33270000,
+   "commissionNameEn": "CIRCUIT BENCH NAGPUR",
+   "commissionTypeId": 2,
+   "circuitAdditionBenchStatus": 1,
+   "districtId": 0,
+   "casePrefixText": "SC/CB2/27/"
+  },
+  {
+   "commissionId": 66270000,
+   "commissionNameEn": "CIRCUIT BENCH KOHLAPUR ",
+   "commissionTypeId": 2,
+   "circuitAdditionBenchStatus": 1,
+   "districtId": 0,
+   "casePrefixText": "SC/CB5/27/"
+  },
+  {
+   "commissionId": 22270000,
+   "commissionNameEn": "REGIONAL BENCH CHHATRAPATI SAMBHAJINAGAR",
+   "commissionTypeId": 2,
+   "circuitAdditionBenchStatus": 1,
+   "districtId": 0,
+   "casePrefixText": "SC/CB1/27/"
+  },
+  {
+   "commissionId": 55270000,
+   "commissionNameEn": "CIRCUIT BENCH PUNE",
+   "commissionTypeId": 2,
+   "circuitAdditionBenchStatus": 1,
+   "districtId": 0,
+   "casePrefixText": "SC/CB4/27/"
+  },
+  {
+   "commissionId": 77270000,
+   "commissionNameEn": "CIRCUIT BENCH NASHIK",
+   "commissionTypeId": 2,
+   "circuitAdditionBenchStatus": 1,
+   "districtId": 0,
+   "casePrefixText": "SC/CB6/27/"
+  }
+ ],
+ "error": "false"
+}

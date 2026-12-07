@@ -1,0 +1,16 @@
+{
+ "method": "POST",
+ "url": "https://e-jagriti.gov.in/services/courtmaster/courtRoom/v1/getAllEjclData",
+ "headers": {
+  "Content-Type": "application/json",
+  "User-Agent": "ejagriti-causelist-client/0.1"
+ },
+ "body": {
+  "commissionId": 11270482,
+  "courtId": 1,
+  "clDate": "2026-12-07"
+ },
+ "response_status": 200,
+ "cookies_sent": null,
+ "captured": "2026-12-07"
+}
