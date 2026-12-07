@@ -69,6 +69,12 @@ class SearchParams(BaseModel):
     cursor: int | None = Field(None, ge=0, le=999)
     max_pages: int = Field(DEFAULT_MAX_PAGES, ge=1, le=MAX_PAGES_CAP)
 
+    @field_validator("commission", mode="before")
+    @classmethod
+    def _commission_number_ok(cls, v: object) -> object:
+        # {"commission": 11000000} is as natural as "11000000"
+        return str(v) if isinstance(v, int) and not isinstance(v, bool) else v
+
     @field_validator("commission")
     @classmethod
     def _commission_chars(cls, v: str) -> str:

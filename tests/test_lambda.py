@@ -140,3 +140,14 @@ def test_unexpected_exception_is_500_without_leaking(monkeypatch, capsys):
     status, payload = call(url_event(body={"commission": "NCDRC"}))
     assert status == 500 and "secret" not in json.dumps(payload)
     capsys.readouterr()
+
+
+def test_numeric_commission_is_accepted(portal, mumbai_court1):
+    cause_list_route(portal).respond(json=mumbai_court1)
+    status, body = call(url_event(body={"commission": 11270482, "date": "2026-12-07", "court_id": 1}))
+    assert status == 200 and body["commission"]["id"] == 11270482
+
+
+def test_boolean_commission_is_rejected():
+    status, _ = call(url_event(body={"commission": True}))
+    assert status == 400
