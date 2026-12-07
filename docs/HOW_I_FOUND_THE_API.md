@@ -89,7 +89,7 @@ What stood out:
 
 - *Maharashtra → Central Mumbai → court 1*: the body gained `"courtId": 1`, and
   the commission id was `11270482`. Comparing it with others showed a pattern:
-  **`11` + 2-digit state code (`27` = Maharashtra) + 3-digit district (`482`)**.
+  **`11` + 2-digit state code (`27` = Maharashtra) + 4-digit district (`0482`)**. (I first read it as a 3-digit district. The client's first live run derived state `70`, and the portal answered 404, which is how I caught it.)
   NCDRC is `11000000`, and the Maharashtra state commission is `11270000`.
 - *The same court on Sunday 6 Dec*: the response was **HTTP 400**
   `{"message":"CL Data not found with the given input.","status":400,"data":null,"error":"true"}`.
