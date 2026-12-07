@@ -261,3 +261,20 @@ def test_403_is_terminal_and_not_retried(portal, client):
     with pytest.raises(PortalRefused):
         client.search(11270482, DAY, court_id=1)
     assert route.call_count == 1
+
+
+def test_retries_stop_before_the_deadline(portal, client, fake_time):
+    """Lambda case: with ~12 s left, don't start a retry that could overrun."""
+    route = cause_list_route(portal).respond(503)
+    client.bootstrap()  # directory already cached on a warm container
+    client.resolve_commission(11270482)
+    with pytest.raises(ServerError):
+        client.search(11270482, DAY, court_id=1, deadline=fake_time.now + 12)
+    # 10 s connect + 10 s read budget per request => no time for a retry
+    assert route.call_count == 1
+
+
+def test_retries_happen_when_there_is_time(portal, client, fake_time, mumbai_court1):
+    route = cause_list_route(portal).mock(side_effect=[httpx.Response(503), httpx.Response(200, json=mumbai_court1)])
+    assert client.search(11270482, DAY, court_id=1, deadline=fake_time.now + 120).total_cases == 4
+    assert route.call_count == 2

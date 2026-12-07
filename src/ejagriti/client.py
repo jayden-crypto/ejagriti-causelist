@@ -121,6 +121,7 @@ class Client:
         self._directory: dict[int, Commission] | None = None
         self._districts_loaded: set[int] = set()
         self.requests_made = 0
+        self._deadline: float | None = None
 
     # -- plumbing -----------------------------------------------------------
 
@@ -179,15 +180,30 @@ class Client:
         return envelope
 
     def _request(self, method: str, path: str, body: dict | None = None) -> RawEnvelope:
-        """Send with retries. Only RetryableError is retried; 4xx raises at once."""
+        """Send with retries. Only RetryableError is retried; 4xx raises at once.
+
+        If a deadline is set (see ``search``), a retry that could not finish
+        before it is not attempted: the last retryable error is raised instead,
+        so a caller like Lambda can still answer cleanly instead of being killed.
+        """
         for attempt in range(1, self.max_attempts + 1):
             try:
                 return self._send_once(method, path, body)
             except RetryableError as e:
                 if attempt == self.max_attempts:
                     raise
-                self._sleep(self._backoff(attempt, getattr(e, "retry_after", None)))
+                delay = self._backoff(attempt, getattr(e, "retry_after", None))
+                if self._deadline is not None and (
+                    self._clock() + delay + self._limiter.min_interval + self._request_budget() > self._deadline
+                ):
+                    raise
+                self._sleep(delay)
         raise AssertionError("unreachable")  # pragma: no cover
+
+    def _request_budget(self) -> float:
+        """Worst-case seconds one request can take (connect + read)."""
+        t = self._http.timeout
+        return (t.connect or 0) + (t.read or 0)
 
     # -- directory (the "session bootstrap") -------------------------------
 
@@ -322,7 +338,21 @@ class Client:
           when ``deadline`` (a ``clock()`` value) is near, and returns
           ``next_cursor`` so the caller can continue.
         """
-        hearing_date = hearing_date or tomorrow_ist()
+        self._deadline = deadline
+        try:
+            return self._search(commission, hearing_date or tomorrow_ist(), court_id, max_pages, cursor, deadline)
+        finally:
+            self._deadline = None
+
+    def _search(
+        self,
+        commission: int | str,
+        hearing_date: date,
+        court_id: int | None,
+        max_pages: int | None,
+        cursor: int | None,
+        deadline: float | None,
+    ) -> SearchResult:
         comm = self.resolve_commission(commission)
         rooms = [court_id] if court_id is not None else self.court_rooms(comm.id)
         if cursor is not None:
@@ -334,7 +364,9 @@ class Client:
         for room in rooms:
             out_of_pages = max_pages is not None and fetched >= max_pages
             # leave room for one full request (timeout) plus the rate-limit gap
-            near_deadline = deadline is not None and self._clock() + self._http.timeout.read + 1.5 > deadline
+            near_deadline = (
+                deadline is not None and self._clock() + self._limiter.min_interval + self._request_budget() > deadline
+            )
             if fetched and (out_of_pages or near_deadline):
                 next_cursor = room
                 break
