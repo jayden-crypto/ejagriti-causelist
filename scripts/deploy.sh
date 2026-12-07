@@ -26,7 +26,8 @@ ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)" \
   || { echo "AWS credentials not configured (aws configure)" >&2; exit 1; }
 echo "account ${ACCOUNT_ID}, region ${REGION}"
 
-[[ -f dist/lambda.zip ]] || ARCH="$ARCH" ./scripts/package.sh
+# Always rebuild so the uploaded code matches the checkout.
+ARCH="$ARCH" ./scripts/package.sh
 
 # --- IAM role (least privilege) ---------------------------------------------
 TRUST='{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}'
@@ -78,20 +79,40 @@ aws lambda wait function-active-v2 --function-name "$FUNCTION_NAME"
 
 # One concurrent execution = the whole deployment stays within ~1 request/s to
 # the portal. New accounts may not allow reserving concurrency; that's OK.
-aws lambda put-function-concurrency --function-name "$FUNCTION_NAME" \
-  --reserved-concurrent-executions 1 >/dev/null 2>&1 \
-  || echo "note: could not reserve concurrency 1 (account limit); continuing without it"
+if aws lambda put-function-concurrency --function-name "$FUNCTION_NAME" \
+    --reserved-concurrent-executions 1 >/dev/null 2>&1; then
+  echo "reserved concurrency: 1"
+else
+  echo "note: could not reserve concurrency 1 (new accounts often can't); continuing without it"
+fi
 
 # --- Function URL -------------------------------------------------------------
 if ! aws lambda get-function-url-config --function-name "$FUNCTION_NAME" >/dev/null 2>&1; then
   aws lambda create-function-url-config --function-name "$FUNCTION_NAME" --auth-type NONE \
-    --cors 'AllowOrigins=["*"],AllowMethods=["GET","POST"],AllowHeaders=["content-type"]' >/dev/null
+    --cors '{"AllowOrigins":["*"],"AllowMethods":["GET","POST"],"AllowHeaders":["content-type"]}' >/dev/null
 fi
-aws lambda add-permission --function-name "$FUNCTION_NAME" --statement-id public-url \
-  --action lambda:InvokeFunctionUrl --principal "*" --function-url-auth-type NONE >/dev/null 2>&1 || true
-# Newer accounts also require lambda:InvokeFunction for public URLs.
-aws lambda add-permission --function-name "$FUNCTION_NAME" --statement-id public-url-invoke \
-  --action lambda:InvokeFunction --principal "*" --invoked-via-function-url >/dev/null 2>&1 || true
+
+# Add a resource-policy statement; "already exists" is fine, anything else is shown.
+add_permission() {
+  local out
+  if ! out="$(aws lambda add-permission --function-name "$FUNCTION_NAME" "$@" 2>&1 >/dev/null)"; then
+    if grep -q ResourceConflictException <<<"$out"; then return 0; fi
+    echo "warning: add-permission $* failed:" >&2
+    echo "$out" >&2
+    return 1
+  fi
+}
+add_permission --statement-id public-url --action lambda:InvokeFunctionUrl \
+  --principal "*" --function-url-auth-type NONE
+# Accounts created/updated after late 2025 also need lambda:InvokeFunction,
+# limited to calls that arrive through the Function URL.
+add_permission --statement-id public-url-invoke --action lambda:InvokeFunction \
+  --principal "*" --invoked-via-function-url \
+  || echo "  (if the URL answers 403 Forbidden, update the AWS CLI and re-run deploy.sh)" >&2
+
+echo "resource policy statements:"
+aws lambda get-policy --function-name "$FUNCTION_NAME" --query Policy --output text \
+  | python3 -c 'import json,sys; [print("  -", s["Sid"], s["Action"]) for s in json.load(sys.stdin)["Statement"]]'
 
 URL="$(aws lambda get-function-url-config --function-name "$FUNCTION_NAME" --query FunctionUrl --output text)"
 echo

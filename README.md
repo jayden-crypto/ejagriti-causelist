@@ -146,7 +146,7 @@ with Client() as c:
 ## Tests
 
 ```bash
-uv run pytest                                  # 67 tests, HTTP fully mocked with respx
+uv run pytest                                  # 71 tests, HTTP fully mocked with respx
 uv run ruff check . && uv run ruff format --check .
 EJAGRITI_LIVE=1 uv run pytest tests/test_live.py  # one real request to the portal
 ```
@@ -163,8 +163,10 @@ GitHub Actions runs lint and tests on every push.
 
 Free-tier friendly: one Lambda (python3.12, arm64, 256 MB, 15 s timeout), a
 Function URL instead of API Gateway, no VPC or NAT, and 7-day log retention.
-The IAM role can only write this function's own logs. Reserved concurrency is 1,
-so the whole deployment stays at about 1 request/s to the portal.
+The IAM role can only write this function's own logs. `deploy.sh` also tries to
+reserve a concurrency of 1, so the whole deployment stays at about 1 request/s to
+the portal. New AWS accounts often aren't allowed to reserve concurrency; the
+script says so and carries on.
 
 ```bash
 brew install awscli && aws configure          # region ap-south-1 recommended
